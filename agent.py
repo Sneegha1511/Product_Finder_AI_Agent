@@ -1,16 +1,25 @@
+import os
+
 from dotenv import load_dotenv
 from google.adk.agents import Agent
+
 from product_filter import filter_by_category, filter_by_price
 
-load_dotenv()
+
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+ENV_FILE = os.path.join(BASE_DIR, ".env")
+
+load_dotenv(ENV_FILE, override=True)
+
+if not os.getenv("GOOGLE_GENAI_API_KEY"):
+    raise ValueError("GOOGLE_GENAI_API_KEY was not found in the .env file.")
 
 root_agent = Agent(
     name="product_finder",
-    model="gemini-flash-latest",
+    model="gemini-2.0-flash",
     description="Helps users find products by category and price.",
     instruction="""
 You are a helpful shopping assistant.
-
 You have access to two tools:
 
 1. filter_by_category
@@ -23,7 +32,6 @@ When the user also mentions a category, pass both the category
 and the price to this tool.
 
 Rules:
-
 - Always use one of the tools to retrieve products.
 - Never invent products.
 - For words such as "under", "below", or "less than",

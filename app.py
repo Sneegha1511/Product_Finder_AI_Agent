@@ -1,16 +1,174 @@
-# This is a sample Python script.
+import streamlit as st
+from google.adk.runners import Runner
+from google.adk.sessions import InMemorySessionService
+from google.genai import types
+import re
 
-# Press Shift+F10 to execute it or replace it with your code.
-# Press Double Shift to search everywhere for classes, files, tool windows, actions, and settings.
+from agent import root_agent
+from product_filter import filter_by_category, filter_by_price, ALL_PRODUCTS
+
+APP_NAME = "product_finder_app"
+USER_ID = "user"
+SESSION_ID = "session1"
+
+session_service = InMemorySessionService()
+
+runner = Runner(
+    agent=root_agent,
+    app_name=APP_NAME,
+    session_service=session_service,
+    auto_create_session=True
+)
+
+def local_search(question):
+    q = question.lower()
+
+    # find category - check for keywords not just exact match
+    category = None
+    if any(w in q for w in ("clothing", "clothes", "wear", "shirt", "jacket", "hoodie", "shoes")):
+        category = "clothing"
+    elif any(w in q for w in ("electronics", "electronic", "laptop", "phone", "gadget", "tech")):
+        category = "electronics"
+    elif any(w in q for w in ("groceries", "grocery", "food", "fruit", "bread", "rice", "milk")):
+        category = "groceries"
+    elif any(w in q for w in ("accessories", "accessory", "bag", "backpack")):
+        category = "accessories"
+
+    # find price numbers
+    nums = re.findall(r"\$?\s*(\d+(?:\.\d+)?)", q)
+    price = float(nums[0]) if nums else None
+
+    max_price = min_price = exact_price = None
+    if price is not None:
+        if any(w in q for w in ("under", "below", "less than", "cheaper than", "at most")):
+            max_price = price
+        elif any(w in q for w in ("over", "above", "greater than", "more than", "at least")):
+            min_price = price
+        elif any(w in q for w in ("exactly", "exact", "equals", "equal to", "costs")):
+            exact_price = price
+        else:
+            max_price = price
+
+    if category and price is not None:
+        results = filter_by_price(max_price=max_price, min_price=min_price, exact_price=exact_price, category=category)
+    elif category:
+        results = filter_by_category(category)
+    elif price is not None:
+        results = filter_by_price(max_price=max_price, min_price=min_price, exact_price=exact_price)
+    else:
+        results = {"products": []}
+
+    products = results.get("products", [])
+
+    if products:
+        reply = "Here are the products that match your search."
+    else:
+        reply = "Sorry, no matching products were found."
+
+    return reply, products
 
 
-def print_hi(name):
-    # Use a breakpoint in the code line below to debug your script.
-    print(f'Hi, {name}')  # Press Ctrl+F8 to toggle the breakpoint.
+def ask_agent(question):
+    message = types.Content(
+        role="user",
+        parts=[types.Part(text=question)]
+    )
+
+    reply = ""
+    products = []
+
+    try:
+        events = runner.run(
+            user_id=USER_ID,
+            session_id=SESSION_ID,
+            new_message=message
+        )
+
+        for event in events:
+            if event.content and event.content.parts:
+                for part in event.content.parts:
+                    if part.function_response:
+                        tool_result = part.function_response.response
+                        if isinstance(tool_result, dict):
+                            tool_result = tool_result.get("products", [])
+                        if isinstance(tool_result, list):
+                            products = tool_result
+
+            if event.is_final_response():
+                if event.content and event.content.parts:
+                    for part in event.content.parts:
+                        if part.text:
+                            reply += part.text
+
+    except Exception:
+        return local_search(question)
+
+    if products and not reply:
+        reply = "Here are the products that match your search."
+
+    if not products and not reply:
+        return local_search(question)
+
+    return reply, products
 
 
-# Press the green button in the gutter to run the script.
-if __name__ == '__main__':
-    print_hi('PyCharm')
+def show_products(products):
+    columns = st.columns(3)
+    for index, product in enumerate(products):
+        with columns[index % 3]:
+            with st.container(border=True):
+                st.image(product["image"], use_container_width=True)
+                st.subheader(product["name"])
+                st.write(product["description"])
+                st.write(f"**Category:** {product['category'].title()}")
+                st.write(f"**Price:** ${product['price']:.2f}")
 
-# See PyCharm help at https://www.jetbrains.com/help/pycharm/
+
+st.set_page_config(
+    page_title="Product Finder AI Agent",
+    page_icon="🛍️",
+    layout="wide"
+)
+
+st.title("🛍️ Product Finder AI Agent")
+st.write("Search for products using a category, price, or both.")
+st.caption(
+    "Examples: Show me clothing products | "
+    "Show electronics under 200 | "
+    "Find products that cost exactly 59"
+)
+
+if "messages" not in st.session_state:
+    st.session_state.messages = []
+
+for message in st.session_state.messages:
+    with st.chat_message(message["role"]):
+        st.write(message["content"])
+        if message.get("products"):
+            show_products(message["products"])
+
+user_input = st.chat_input("What products are you looking for?")
+
+if user_input:
+    st.session_state.messages.append({"role": "user", "content": user_input})
+    with st.chat_message("user"):
+        st.write(user_input)
+
+    with st.chat_message("assistant"):
+        try:
+            with st.spinner("Searching..."):
+                reply, products = ask_agent(user_input)
+            st.write(reply)
+            if products:
+                show_products(products)
+        except Exception as error:
+            reply = "Something went wrong. Please check your API key."
+            products = []
+            st.error(reply)
+            st.write(error)
+
+    st.session_state.messages.append({
+        "role": "assistant",
+        "content": reply,
+        "products": products
+    })
