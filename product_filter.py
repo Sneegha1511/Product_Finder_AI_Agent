@@ -23,6 +23,7 @@ def filter_by_category(category: str) -> list:
 def filter_by_price(
     max_price: float = None,
     min_price: float = None,
+    exact_price: float = None,
     category: str = None
 ) -> list:
     results = ALL_PRODUCTS
@@ -34,14 +35,13 @@ def filter_by_price(
         for product in results:
             if product["category"].lower() == category:
                 filtered.append(product)
-
         results = filtered
 
     if max_price is not None:
         filtered = []
 
         for product in results:
-            if product["price"] <= max_price:
+            if product["price"] < max_price:
                 filtered.append(product)
 
         results = filtered
@@ -50,7 +50,15 @@ def filter_by_price(
         filtered = []
 
         for product in results:
-            if product["price"] >= min_price:
+            if product["price"] > min_price:
+                filtered.append(product)
+
+        results = filtered
+
+    if exact_price is not None:
+        filtered = []
+        for product in results:
+            if product["price"] == exact_price:
                 filtered.append(product)
 
         results = filtered
