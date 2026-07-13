@@ -1,14 +1,11 @@
 import json
 import os
 
-
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 PRODUCTS_FILE = os.path.join(BASE_DIR, "products.json")
 
-
 with open(PRODUCTS_FILE, "r", encoding="utf-8") as file:
     ALL_PRODUCTS = json.load(file)
-
 
 def filter_by_category(category: str) -> dict:
     """Find all products belonging to the requested category."""
