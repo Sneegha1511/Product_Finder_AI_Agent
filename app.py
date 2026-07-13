@@ -14,6 +14,7 @@ SESSION_ID = "session1"
 
 session_service = InMemorySessionService()
 
+#  connects product finder agent to ADK runner so it can receive and process user requests
 runner = Runner(
     agent=root_agent,
     app_name=APP_NAME,

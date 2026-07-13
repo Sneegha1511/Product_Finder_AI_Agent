@@ -119,3 +119,10 @@ Streamlit displays them as product cards
 - Show groceries over 30
 - Find products that cost exactly 49
 
+## future improvements
+- Add more product categories and larger dataset
+- Implement more complex filtering options such as adding brand, 
+colors, ratings, price ranges, product name searches
+- implement advanced filters with tick boxes
+- Add user authentication and personalized recommendations.
+
