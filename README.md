@@ -25,6 +25,20 @@ The agent has access to two tools:
 
 The project uses one agent and does not use embeddings, RAG, multiple agents, or ADK’s built-in web interface.
 
+User enters a product request
+        ↓
+Streamlit sends it to the AI agent
+        ↓
+Gemini understands the category and price
+        ↓
+ADK connects Gemini to the correct Python filtering tool
+        ↓
+Python searches the product data
+        ↓
+Matching products are returned
+        ↓
+Streamlit displays them as product cards
+
 ## Features
 
 - Search products using natural language
